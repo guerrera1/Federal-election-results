@@ -91,14 +91,14 @@ svg{height:78vw;max-height:26rem}.toolbar{gap:.3rem;font-size:.85rem}#count{marg
 <main>
 <h1 id="map">Canada’s federal seats</h1>
 <div class="filters">
-<label>Election<select id="date"></select></label>
+<label>Seat map<select id="date"></select></label>
 <label>Province or territory<select id="region"><option value="">All of Canada</option></select></label>
-<label>Winning party<select id="party"><option value="">All parties</option></select></label>
-<label>Riding or winner<input type="search" id="search" placeholder="Search by name"></label>
+<label><span id="partyLabel">Winning party</span><select id="party"><option value="">All parties</option></select></label>
+<label>Riding or MP<input type="search" id="search" placeholder="Search by name"></label>
 </div>
 <div class="layout">
 <section>
-<div class="toolbar"><label><input type="checkbox" id="flip"> Flips only</label><span id="count" role="status"></span><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Reset map</button></div>
+<div class="toolbar"><label><input type="checkbox" id="flip"> <span id="flipLabel">Flips only</span></label><span id="count" role="status"></span><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Reset map</button></div>
 <div id="stage">
 <svg id="geo" tabindex="0" role="img" aria-label="Ridings by winning party. Use plus and minus to zoom and arrow keys to pan. Select any riding in the results table."></svg>
 <div id="tip" hidden></div>
@@ -115,7 +115,7 @@ svg{height:78vw;max-height:26rem}.toolbar{gap:.3rem;font-size:.85rem}#count{marg
 <h2 id="listTitle">Riding results</h2>
 <div class="toolbar"><span id="matches"></span><button id="clear">Clear filters</button><label>Sort by <select id="sort"><option>Closest race</option><option>Riding name</option><option>Largest margin</option></select></label></div>
 <div class="scroll"><table><thead><tr><th>Riding</th><th id="before">Previous</th><th>Winner</th><th>Party</th><th>Votes</th><th>Share</th><th>Lead</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p>Choose a riding to see every candidate’s vote count on the map.</p>
+<p>Choose a riding to see its details on the map.</p>
 </section>
 <section id="history"><h2>Which seats changed hands in by-elections?</h2>
 <div id="ledger"></div>
@@ -127,7 +127,7 @@ svg{height:78vw;max-height:26rem}.toolbar{gap:.3rem;font-size:.85rem}#count{marg
 <p>Party switches change the House totals but do not count as election flips.</p></section>
 <section id="sources"><h2>How to read the map</h2>
 <p>Party colours follow <a href="https://newsinteractives.cbc.ca/elections/poll-tracker/canada/">CBC Poll Tracker</a>. Portraits load from the <a href="https://www.ourcommons.ca/members/en">House of Commons</a> when online. Select a portrait to open the MP’s profile.</p>
-<p>The map shows who won each federal riding. On by-election dates, grey ridings did not vote. House totals include resignations and party switches through that day. A majority requires more than half of all seats, including vacancies.</p>
+<p>Current seats shows House membership on December 16, 2026. This snapshot does not update automatically. Party switches compare sitting MPs’ current parties with their affiliations at the last vote. Election maps show who won each federal riding. On by-election dates, grey ridings did not vote. House totals include resignations and party switches through that day. A majority requires more than half of all seats, including vacancies.</p>
 <p>Canada went from 338 ridings to 343 in 2025. For that election, a flip means a different party won than the one that led in <a href="https://www.elections.ca/content.aspx?section=res&dir=rep/tra/2023rep&document=p5&lang=e">Elections Canada’s 2021 estimates on the new boundaries</a>. The estimates exclude intervening by-elections. For by-elections, the comparison is with the last vote in that riding.</p>
 <p>Coverage starts December 16, 2022. The 2021 election and December 12, 2022 vote provide context. Vote shares exclude rejected ballots. The lead is the difference in votes between the top two candidates. The December 7, 2026 counts come from <a href="https://enr.elections.ca/National.aspx?lang=e">validated results</a>.</p>
 <p>Sources: <a href="https://www.elections.ca/content.aspx?section=res&dir=rep/off&document=index&lang=e">Elections Canada results</a>, <a href="https://www.ourcommons.ca/members/en/party-standings/changes?parliament=44">44th Parliament</a>, <a href="https://www.ourcommons.ca/members/en/party-standings/changes?parliament=45">45th Parliament</a> and <a href="https://www.ourcommons.ca/members/en/party-standings">House standings</a>. Boundaries adapted from Elections Canada via <a href="https://represent.opennorth.ca/">Open North</a> with <a href="https://www.naturalearthdata.com/">Natural Earth</a> coastlines. Zoom in for city ridings. Simplified boundaries are for display only.</p>
@@ -149,11 +149,14 @@ const dot=p=>`<i class="mark" style="background:${color(p)}"></i>${p}`
 const fmt=n=>n.toLocaleString('en-CA')
 const date=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 const norm=s=>s.normalize('NFD').toLowerCase().replaceAll('œ','oe').replace(/[^a-z0-9]/g,'')
-const win=r=>r.c[0][1],margin=r=>r.c[0][2]-r.c[1][2],flip=r=>r.before&&r.before!==win(r)
+const win=r=>r.current??r.c[0][1],margin=r=>r.c[0][2]-r.c[1][2],flip=r=>r.before&&r.before!==win(r)&&win(r)!=='Vacant'
 const total=r=>r.c.reduce((s,c)=>s+c[2],0),pct=(v,r)=>(100*v/total(r)).toFixed(1)+'%'
 const general=i=>i===8||i===0
 const source=i=>i===12?'https://enr.elections.ca/National.aspx?lang=e':`https://www.elections.ca/res/rep/off/ovr${sets[i]}/home.html`
 dates.forEach((d,i)=>$('date').prepend(new Option(`${date(d)} · ${general(i)?'General election':'By-election'+(events[i].length>1?'s':'')}`,i)))
+$('date').prepend(new Option('Current seats · Dec 16, 2026','13'))
+const electionHead=$('rows').closest('table').tHead.innerHTML
+const currentHead='<tr><th>Riding</th><th>Current MP</th><th>Party at last vote</th><th>Current status</th><th>Last vote</th><th>Change since vote</th></tr>'
 for(const [k,v] of Object.entries(provinces))$('region').add(new Option(v,k))
 for(const p of Object.keys(parties).slice(0,5))$('party').add(new Option(p,p))
 let e,era,map,all,shown,selected,paths,box,drag
@@ -167,12 +170,19 @@ function standings(i){
  for(const [,id,p] of log.sort((a,b)=>a[0].localeCompare(b[0])))seats[id]=p
  return seats
 }
+const currentSeats=standings(12)
+const snapshot=events[8].map((r,id)=>{
+ const last=events.slice(9).flat().find(x=>x.id===id)??r
+ const change=changes[1].filter(([d,j])=>j===id&&d>dates[last.e]).at(-1)
+ return {...last,before:win(last),current:currentSeats[id],change:change?.[0]}
+})
+const holder=r=>r.current==='Vacant'?'No sitting MP':r.c[0][0]
 function summary(){
- const seats=standings(e),need=Math.floor(seats.length/2)+1
+ const seats=e===13?currentSeats:standings(e),need=Math.floor(seats.length/2)+1
  const counts=Object.keys(parties).map(p=>[p,seats.filter(x=>x===p).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])
  const [p,n]=counts[0]
  $('summary').innerHTML=`<h2>${p} ${n>=need?'majority':'minority'}</h2>
- <p>${general(e)?'Election results':'House after the vote'} · ${seats.length} seats · ${need} for a majority</p>
+ <p>${e===13?'Dec 16, 2026':general(e)?'Election results':'House after the vote'} · ${seats.length} seats · ${need} for a majority</p>
  <div id="bars">${counts.map(([p,n])=>`<div class="standing"><span>${dot(p)}</span><div class="track"><div style="background:${color(p)};width:${100*n/seats.length}%"></div></div><strong>${n}</strong></div>`).join('')}</div>
  <a href="#house">How the Liberals reached a majority in 2026</a>`
 }
@@ -183,6 +193,15 @@ function show(r){
  if(!r){$('detail').innerHTML='<h3>No matching ridings</h3><p>Change the filters or clear your search.</p>';return}
  paths[r.id].classList.add('selected')
  drawPins()
+ if(e===13){
+  const vacant=r.current==='Vacant'
+  $('detail').innerHTML=`<small>${provinces[r.p]} · ${dot(r.current)}</small>
+  <div class="winner">${vacant?'':portrait([r.c[0][0],r.current,0,r.c[0][3]])}<div><h3>${r.n}</h3><strong>${holder(r)}</strong></div></div>
+  <p>${vacant?`${r.c[0][0]} resigned on ${date(r.change)}.`:flip(r)?`Changed parties on ${date(r.change)}<br>${dot(r.before)} → ${dot(r.current)}`:'The MP still sits with the party that won this seat.'}</p>
+  <p>Last vote · <button data-date="${r.e}" data-id="${r.id}">${date(dates[r.e])}</button><br>${r.c[0][0]} won for ${r.before} with ${pct(r.c[0][2],r)}.</p>
+  <a href="https://www.ourcommons.ca/members/en/party-standings/changes?parliament=45">House membership changes</a>`
+  return
+ }
  const row=([n,p,v])=>`<tr><td>${n}<small>${dot(p)}</small></td><td>${fmt(v)}</td><td>${pct(v,r)}</td></tr>`
  const other=events.map((a,i)=>i!==e&&(i>=8)===!!era&&a.find(x=>x.id===r.id)).filter(Boolean)
  $('detail').innerHTML=`<small>${provinces[r.p]} · ${flip(r)?r.before+' → '+win(r):r.before?win(r)+' hold':win(r)}</small>
@@ -195,7 +214,7 @@ function show(r){
 }
 function drawPins(){
  svg.querySelectorAll('circle').forEach(x=>x.remove())
- for(const r of (general(e)?[selected]:shown)){
+ for(const r of (general(e)||e===13&&shown.length>12?[selected]:shown)){
   if(!r)continue
   const b=paths[r.id].getBBox(),s=box[2]/svg.clientWidth
   if(Math.max(b.width,b.height)>s*32)continue
@@ -224,7 +243,7 @@ function zoom(f,x=box[0]+box[2]/2,y=box[1]+box[3]/2){
 function renderRows(){
  const mode=$('sort').selectedIndex
  const list=[...shown].sort((a,b)=>mode===1?a.n.localeCompare(b.n):(margin(a)-margin(b))*(mode===2?-1:1))
- $('rows').innerHTML=list.map(r=>`<tr><th scope="row"><button data-pick="${r.id}">${r.n} · ${r.p}</button></th><td>${r.before?dot(r.before):'N/A'}</td><td><div class="person">${portrait(r.c[0],true)}${r.c[0][0]}</div></td><td>${dot(win(r))}</td><td>${fmt(r.c[0][2])}</td><td>${pct(r.c[0][2],r)}</td><td>${fmt(margin(r))}</td></tr>`).join('')
+ $('rows').innerHTML=e===13?list.map(r=>`<tr><th scope="row"><button data-pick="${r.id}">${r.n} · ${r.p}</button></th><td><div class="person">${r.current==='Vacant'?'':portrait([r.c[0][0],r.current,0,r.c[0][3]],true)}${holder(r)}</div></td><td>${dot(r.before)}</td><td>${dot(r.current)}</td><td>${date(dates[r.e])}</td><td>${r.change?date(r.change):'No change'}</td></tr>`).join(''):list.map(r=>`<tr><th scope="row"><button data-pick="${r.id}">${r.n} · ${r.p}</button></th><td>${r.before?dot(r.before):'N/A'}</td><td><div class="person">${portrait(r.c[0],true)}${r.c[0][0]}</div></td><td>${dot(win(r))}</td><td>${fmt(r.c[0][2])}</td><td>${pct(r.c[0][2],r)}</td><td>${fmt(margin(r))}</td></tr>`).join('')
  $('rows').closest('.scroll').scrollTop=0
 }
 function filter(id){
@@ -238,12 +257,12 @@ function filter(id){
  })
  $('count').textContent=`${shown.length} of ${all.length} seats`
  const flips=shown.filter(flip).length
- $('matches').textContent=`${shown.length} result${shown.length===1?'':'s'}`+(e?` · ${flips} flip${flips===1?'':'s'}`:'')
- $('listTitle').textContent=`Riding results for ${date(dates[e])}`
- $('before').textContent=e===8?'2021 estimate':'Prior winner’s party'
- const chosen=shown.find(r=>r.id===id)??shown.find(r=>r.n==='Carleton')??shown.find(flip)??shown[0]
+ $('matches').textContent=`${shown.length} result${shown.length===1?'':'s'}`+(e===13?` · ${flips} party ${flips===1?'switch':'switches'}`:e?` · ${flips} flip${flips===1?'':'s'}`:'')
+ $('listTitle').textContent=e===13?'Who holds each seat now?':`Riding results for ${date(dates[e])}`
+ if(e!==13)$('before').textContent=e===8?'2021 estimate':'Prior winner’s party'
+ const chosen=shown.find(r=>r.id===id)??shown.find(r=>r.n===(e===13?'Nunavut':'Carleton'))??shown.find(flip)??shown[0]
  show(chosen)
- if(region||q||!general(e))fit(shown);else view()
+ if(region||q||!general(e)&&e!==13||shown.length===1)fit(shown);else view()
  renderRows()
 }
 function clear(){
@@ -251,14 +270,23 @@ function clear(){
  $('flip').checked=false
 }
 function load(i,id){
- e=i;era=+(i>=8);all=events[e];map=maps[era];$('date').value=i;clear()
+ e=i;era=+(i>=8);all=i===13?snapshot:events[e];map=maps[era];$('date').value=i;clear()
+ const now=e===13
+ $('rows').closest('table').tHead.innerHTML=now?currentHead:electionHead
+ $('flipLabel').textContent=now?'Party switches only':'Flips only'
+ $('partyLabel').textContent=now?'Current party':'Winning party'
+ $('party').querySelector('[value="Vacant"]')?.remove()
+ if(now)$('party').add(new Option('Vacant','Vacant'))
+ $('sort').selectedIndex=now?1:0
+ $('sort').parentNode.hidden=now
  $('flip').disabled=!e
  svg.innerHTML=map.paths.map((d,j)=>`<path data-id="${j}" d="${d}"/>`).join('')
  paths=[...svg.querySelectorAll('path')]
  box=[0,0,1000,map.h]
  $('note').innerHTML=e===8?`<strong>${all.filter(flip).length} seats flipped</strong> compared with <a href="#sources">2021 votes on the new boundaries</a>. Select a riding for the vote count.`:e?'Only the ridings that voted are in colour. House totals include party switches and vacancies.':'The 2021 election sets the baseline for by-elections on the old map.'
- $('cities').hidden=!general(e)
- $('cities').innerHTML=general(e)?['Vancouver','Calgary','Winnipeg','Toronto','Ottawa','Montréal','Halifax'].map(city=>`<button data-city="${city}">${city}</button>`).join(''):''
+ if(now)$('note').innerHTML='<strong>Five MPs switched parties.</strong> Select “Party switches only” to see who crossed the floor. Choose Vacant under Current party to find the open seat.'
+ $('cities').hidden=!general(e)&&!now
+ $('cities').innerHTML=general(e)||now?['Vancouver','Calgary','Winnipeg','Toronto','Ottawa','Montréal','Halifax'].map(city=>`<button data-city="${city}">${city}</button>`).join(''):''
  summary();filter(id)
  if(id!=null&&selected)fit([selected])
 }
@@ -278,7 +306,7 @@ svg.onpointermove=ev=>{
  const r=shown.find(r=>r.id===+ev.target.dataset.id)
  tip.hidden=!r
  if(!r)return
- tip.innerHTML=`<strong>${r.n}</strong><br>${r.c[0][0]} · ${win(r)} · ${pct(r.c[0][2],r)}`
+ tip.innerHTML=`<strong>${r.n}</strong><br>${holder(r)} · ${win(r)}`+(e===13?(flip(r)?`<br>Previously ${r.before}`:''):` · ${pct(r.c[0][2],r)}`)
  const b=svg.getBoundingClientRect()
  tip.style.left=Math.max(0,Math.min(ev.clientX-b.left+12,b.width-tip.offsetWidth))+'px'
  tip.style.top=Math.max(0,ev.clientY-b.top-tip.offsetHeight-12)+'px'
@@ -328,7 +356,7 @@ document.addEventListener('click',ev=>{
   fit(all.filter(r=>(names[d.city]||[d.city]).some(n=>norm(r.n).startsWith(norm(n)))))
  }
 })
-load(8)
+load(13)
 
 </script>
 </body></html>
