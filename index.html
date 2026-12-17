@@ -36,7 +36,9 @@ svg{display:block;width:100%;height:clamp(25rem,57vh,36rem);touch-action:none;cu
 path{stroke:white;stroke-width:1px;stroke-linejoin:round;vector-effect:non-scaling-stroke;fill-rule:evenodd}
 path.live,circle{cursor:pointer}
 svg text{pointer-events:none;user-select:none;text-anchor:middle;font:500 12px 'Google Sans',sans-serif;fill:var(--text);stroke:white;stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
-path.live:hover,path.selected{stroke:var(--text);stroke-width:1.6}
+path.live:hover{stroke:var(--text);stroke-width:1.6}
+.selected path{fill:none;stroke-width:4px;pointer-events:none}
+.selected path:last-child{stroke:var(--text);stroke-width:2px}
 #tip{position:absolute;pointer-events:none;max-width:70%;font-size:.86rem;background:var(--surface-elevated);padding:.55rem .8rem;border-radius:4px;overflow-wrap:anywhere}
 #cities{gap:.5rem 1.25rem}
 #cities button,td button,th button,#ledger button,#detail button{background:none;text-align:left;padding:0;text-decoration:underline;text-decoration-color:var(--border);font-weight:500}
@@ -189,10 +191,15 @@ function summary(){
 }
 function show(r){
  selected=r
- svg.querySelector('.selected')?.classList.remove('selected')
+ svg.querySelector('.selected')?.remove()
  svg.querySelectorAll('circle').forEach(x=>x.remove())
  if(!r){$('detail').innerHTML='<h3>No matching ridings</h3><p>Change the filters or clear your search.</p>';return}
- paths[r.id].classList.add('selected')
+ const outline=document.createElementNS(svg.namespaceURI,'g')
+ outline.setAttribute('class','selected')
+ const edge=document.createElementNS(svg.namespaceURI,'path')
+ edge.setAttribute('d',map.paths[r.id])
+ outline.append(edge,edge.cloneNode())
+ svg.append(outline)
  drawPins()
  if(e===13){
   const vacant=r.current==='Vacant'
@@ -216,6 +223,8 @@ function show(r){
 function drawPins(){
  svg.querySelectorAll('circle,text').forEach(x=>x.remove())
  const scale=svg.getScreenCTM().a
+ // Keep edge smoothing at 0.4 screen pixels regardless of zoom.
+ $('ridings').style.filter=`blur(${.4/scale}px)`
  const occupied=[]
  for(const r of (general(e)||e===13&&shown.length>12?[selected]:shown)){
   if(!r)continue
@@ -228,6 +237,11 @@ function drawPins(){
   occupied.push([cx*scale,cy*scale,8,8])
  }
  drawLabels(scale,occupied)
+ const outline=svg.querySelector('.selected')
+ if(outline){
+  outline.style.filter=$('ridings').style.filter
+  svg.append(outline)
+ }
 }
 const measure=document.createElement('canvas').getContext('2d')
 function drawLabels(scale,occupied){
@@ -320,7 +334,7 @@ function load(i,id){
  $('sort').selectedIndex=now?1:0
  $('sort').parentNode.hidden=now
  $('flip').disabled=!e
- svg.innerHTML=map.paths.map((d,j)=>`<path data-id="${j}" d="${d}"/>`).join('')
+ svg.innerHTML='<g id="ridings">'+map.paths.map((d,j)=>`<path data-id="${j}" d="${d}"/>`).join('')+'</g>'
  paths=[...svg.querySelectorAll('path')]
  box=[0,0,1000,map.h]
  $('note').innerHTML=e===8?`<strong>${all.filter(flip).length} seats flipped</strong> compared with <a href="#sources">2021 votes on the new boundaries</a>. Select a riding for the vote count.`:e?'Only the ridings that voted are in colour. House totals include party switches and vacancies.':'The 2021 election sets the baseline for by-elections on the old map.'
