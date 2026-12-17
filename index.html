@@ -298,7 +298,7 @@ function filter(id){
  $('count').textContent=`${shown.length} of ${all.length} seats`
  const flips=shown.filter(flip).length
  $('matches').textContent=`${shown.length} result${shown.length===1?'':'s'}`+(e===13?` · ${flips} party ${flips===1?'switch':'switches'}`:e?` · ${flips} flip${flips===1?'':'s'}`:'')
- $('listTitle').textContent=e===13?'Who holds each seat now?':`Riding results for ${date(dates[e])}`
+ $('listTitle').textContent=e===13?'Who currently holds each seat now?':`Riding results for ${date(dates[e])}`
  if(e!==13)$('before').textContent=e===8?'2021 estimate':'Prior winner’s party'
  const chosen=shown.find(r=>r.id===id)??shown.find(r=>r.n===(e===13?'Nunavut':'Carleton'))??shown.find(flip)??shown[0]
  show(chosen)
